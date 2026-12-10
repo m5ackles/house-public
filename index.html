@@ -876,7 +876,7 @@ const TYPES = {
   AptTrade:  {label:'아파트 매매',          grp:'apt',  kind:'trade', path:'RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev', alt:'RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade', altApi:'국토교통부_아파트 매매 실거래가 자료', api:'국토교통부_아파트 매매 실거래가 상세 자료'},
   AptRent:   {label:'아파트 전월세',        grp:'apt',  kind:'rent',  path:'RTMSDataSvcAptRent/getRTMSDataSvcAptRent', api:'국토교통부_아파트 전월세 실거래가 자료'},
   SilvTrade: {label:'아파트 분양·입주권',    grp:'silv', kind:'trade', path:'RTMSDataSvcSilvTrade/getRTMSDataSvcSilvTrade', api:'국토교통부_아파트 분양권전매 실거래가 자료'},
-  RHTrade:   {label:'연립·다세대 매매',      grp:'rh',   kind:'trade', path:'RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade', api:'국토교통부_연립다세대 매매 실거래가 자료'},
+  RHTrade:   {label:'연립·다세대 매매',      grp:'rh',   kind:'trade', path:'RTMSDataSvcRHTrade2/getRTMSDataSvcRHTrade2', alt:'RTMSDataSvcRHTrade/getRTMSDataSvcRHTrade', altApi:'국토교통부_연립다세대 매매 실거래가 자료', api:'국토교통부_연립다세대 매매 실거래가 자료'},
   RHRent:    {label:'연립·다세대 전월세',    grp:'rh',   kind:'rent',  path:'RTMSDataSvcRHRent/getRTMSDataSvcRHRent', api:'국토교통부_연립다세대 전월세 실거래가 자료'},
   SHTrade:   {label:'단독·다가구 매매',      grp:'sh',   kind:'trade', path:'RTMSDataSvcSHTrade/getRTMSDataSvcSHTrade', api:'국토교통부_단독/다가구 매매 실거래가 자료'},
   SHRent:    {label:'단독·다가구 전월세',    grp:'sh',   kind:'rent',  path:'RTMSDataSvcSHRent/getRTMSDataSvcSHRent', api:'국토교통부_단독/다가구 전월세 실거래가 자료'},
@@ -2278,7 +2278,7 @@ async function renderSet(){
     const one0=async(path,kp)=>{try{const r=await httpGet(`${base}${path}?serviceKey=${kp}&LAWD_CD=11110&DEAL_YMD=${ym}&pageNo=1&numOfRows=1`);apiCountAdd();const p=parseApi(r.body);return {ok:true,n:p.total};}catch(e){return {ok:false,msg:e.message,code:e.code};}};
     const one=async(t,kp)=>{const T=TYPES[t];let r=await one0(T.path,kp);
       if(r.ok){if(T.alt){S.set.useAlt=Object.assign({},S.set.useAlt,{[t]:false});saveSet();}return r;}
-      if(T.alt&&['20','30'].includes(r.code)){const r2=await one0(T.alt,kp);if(r2.ok){S.set.useAlt=Object.assign({},S.set.useAlt,{[t]:true});saveSet();r2.note='상세 자료는 안 돼서 기본 자료로 받아요 (등기·거래유형 등 일부 항목이 빠질 수 있음)';return r2;}}
+      if(T.alt&&['20','30'].includes(r.code)){const r2=await one0(T.alt,kp);if(r2.ok){S.set.useAlt=Object.assign({},S.set.useAlt,{[t]:true});saveSet();r2.note=t==='AptTrade'?'상세 자료는 안 돼서 기본 자료로 받아요 (등기·거래유형 등 일부 항목이 빠질 수 있음)':'예전 주소로 받아요';return r2;}}
       return r;};
     m.innerHTML=`키 길이 ${k.length}자 · ${esc(k.slice(0,4))}…${esc(k.slice(-4))} · ${k.includes('%')?'Encoding 키':'Decoding 키'}로 보여요<br>항목별로 확인하는 중…`;
     let rows='',okCnt=0,altWorks=false;
