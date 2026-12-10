@@ -835,6 +835,7 @@ tr.mine td{background:color-mix(in srgb,var(--warn) 14%,transparent)}
     </div>
     <div class="maplegend">● 숫자 = 거래 건수 · 색 = 가격 변화<br><span class="up">■</span> 상승 <span class="down">■</span> 하락 <span class="muted">■</span> 보합/자료부족 · ⭐ 내 매물</div>
     <div class="mright">
+      <button class="mdl" id="mDlView" type="button" title="지금 화면 가운데 지역의 실거래를 받아요">⬇ <span>이 화면 지역 실거래 받기</span></button>
       <button class="mdl" id="mDl" type="button" title="내 위치의 시·군·구 실거래를 받아요">⬇ <span>내 동네 실거래 받기</span></button>
       <button class="mme" id="mMe" type="button" title="내 위치로 이동" aria-label="내 위치로 이동"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg></button>
       <div class="mapinfo" id="mapInfo"></div>
@@ -1279,13 +1280,16 @@ async function whereIs(lat,lng){
   return null;
 }
 /* 지도 버튼: 내 위치의 시·군·구 실거래를 한 번에 받기 (데이터 탭 받기와 같은 기능) */
-async function dlHere(){
+function mGoCenter(p){try{if(MAPENG==='kakao'&&kmap)kmap.setCenter(new kakao.maps.LatLng(p.lat,p.lng));else if(map)map.panTo([p.lat,p.lng]);}catch(e){}}
+function mapCenter(){try{if(MAPENG==='kakao'&&kmap){const c=kmap.getCenter();return {lat:c.getLat(),lng:c.getLng()};}if(map){const c=map.getCenter();return {lat:c.lat,lng:c.lng};}}catch(e){}return null;}
+async function dlHere(view){
   if(S.dl.running){toast('이미 받는 중이에요. 데이터 탭에서 진행 상황을 볼 수 있어요',3500);return;}
   if(!S.set.apiKey){toast('설정 탭에서 인증키를 먼저 넣어주세요');show('set');return;}
-  const b=$('#mDl'),lbl=b.querySelector('span'),old=lbl.textContent;b.classList.add('busy');lbl.textContent='위치 확인 중…';
+  const b=$(view?'#mDlView':'#mDl'),lbl=b.querySelector('span'),old=lbl.textContent;b.classList.add('busy');lbl.textContent='위치 확인 중…';
   try{
-    let pos;try{pos=await getPos();}catch(e){toast(e&&e.code===1?'위치 권한이 없어요. 앱을 최신 버전으로 업데이트했는지, 휴대폰 설정 → 앱 → 시세공방 → 권한에서 위치가 허용됐는지 확인해 주세요':'현재 위치를 찾지 못했어요. 휴대폰 위치(GPS)를 켜고 다시 눌러 주세요',5000);return;}
-    showMe(pos.lat,pos.lng);
+    let pos=view?mapCenter():null;if(view&&!pos){toast('지도가 아직 안 떴어요');return;}
+    if(!view)try{pos=await getPos();}catch(e){toast(e&&e.code===1?'위치 권한이 없어요. 앱을 최신 버전으로 업데이트했는지, 휴대폰 설정 → 앱 → 시세공방 → 권한에서 위치가 허용됐는지 확인해 주세요':'현재 위치를 찾지 못했어요. 휴대폰 위치(GPS)를 켜고 다시 눌러 주세요',5000);return;}
+    if(!view)showMe(pos.lat,pos.lng);
     const w=await whereIs(pos.lat,pos.lng);
     if(!w||!SGG[w.sgg]){toast('이 위치의 지역을 찾지 못했어요. 지도 검색에서 동 이름으로 찾아 「＋ 내 지역」으로 추가해 주세요',5000);return;}
     const sgg=w.sgg,nm=SGG[sgg].name,isNew=!S.regions.some(r=>r.sgg===sgg);
@@ -1294,11 +1298,11 @@ async function dlHere(){
     const fetched=await dbAll('fetched'),has=fetched.some(f=>f.id.split('|')[1]===sgg);
     if(!S.dl.from){const now=ymNow();S.dl.from=ymAdd(now,-35);S.dl.to=now;}
     const plan=has?buildQuickPlan([sgg],fetched):buildPlan([sgg],fetched);
-    if(!plan.length){toast(`📍 ${w.label} — 이미 최신 자료예요`,3500);mapNeedsFit=false;renderMap();showMe(pos.lat,pos.lng);return;}
+    if(!plan.length){toast(`📍 ${w.label} — 이미 최신 자료예요`,3500);mapNeedsFit=false;await renderMap();if(!view)showMe(pos.lat,pos.lng);return;}
     toast(`📍 ${w.label}${isNew?' (내 지역에 추가)':''} — ${has?'최근 거래':'실거래'} 받기 시작`,4000);
     lbl.textContent='받는 중…';
     await runDownload([sgg],plan);
-    mapNeedsFit=false;await renderMap();showMe(pos.lat,pos.lng);
+    mapNeedsFit=false;await renderMap();if(view)mGoCenter(pos);else showMe(pos.lat,pos.lng);
   }finally{b.classList.remove('busy');lbl.textContent=old;}
 }
 function kAddrList(q){return new Promise(res=>{try{new kakao.maps.services.Geocoder().addressSearch(q,(r,st)=>res(st===kakao.maps.services.Status.OK?r:[]),{size:10});}catch(e){res([]);}});}
@@ -1350,7 +1354,7 @@ async function pickSearch(x){
     openGroup({key:'C|'+x.cx,unit:'cx',name:d.name,umd:d.umd,sgg:d.sgg,jibun:d.jibun,cx:x.cx,deals:filtered({months:S.F.months,grp:x.grp,dong:''}).filter(z=>z.cx===x.cx)});}
 }
 function bindMapBar(){
-  $('#mMe').onclick=myLoc;$('#mDl').onclick=dlHere;
+  $('#mMe').onclick=myLoc;$('#mDl').onclick=()=>dlHere(false);$('#mDlView').onclick=()=>dlHere(true);
   $('#mSearchForm').onsubmit=e=>{e.preventDefault();mapSearch($('#mQ').value);};
   $('#mQ').addEventListener('search',()=>{if(!$('#mQ').value){$('#mRes').classList.remove('on');clearSearchMark();}});
   $('#mGrp').innerHTML=grpOptions(S.F.grp);$('#mBand').innerHTML=bandOptions(S.F.band);syncMapBar();
@@ -2181,7 +2185,7 @@ async function runDownload(sggs,planOverride){
   const logLine=t=>{DL_LOG.push(t);const b=$('#dLog');if(b){b.textContent=DL_LOG.slice(-200).join('\n');b.parentNode.open=true;}};
   for(const p of plan){
     if(S.dl.cancel)break;if(skipTypes.has(p.t)){done++;continue;}
-    {const mb=$('#mDl');if(mb&&mb.classList.contains('busy'))mb.querySelector('span').textContent=`받는 중 ${done+1}/${plan.length}`;}
+    $$('#mDl,#mDlView').forEach(mb=>{if(mb.classList.contains('busy'))mb.querySelector('span').textContent=`받는 중 ${done+1}/${plan.length}`;});
     const msg=$('#dMsg');if(msg)msg.textContent=`${regionName(p.sgg)} · ${TYPES[p.t].label} · ${ymLabel(p.ym)} 받는 중… (${done+1}/${plan.length})`;
     try{
       const items=await apiFetchMonth(p.t,p.sgg,p.ym);
